@@ -18,7 +18,7 @@ final class Client
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
 
-    private const SAFE = ['valid', 'alias'];
+    private const SAFE = ['valid', 'alias', 'valid_catchall'];
     private const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
 
     public readonly Bulk $bulk;
