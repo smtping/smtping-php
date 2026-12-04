@@ -13,12 +13,12 @@ use Smtping\Exception\ValidationException;
 
 final class Client
 {
-    public const VERSION = '1.1.1';
+    public const VERSION = '1.1.2';
     public const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
 
-    private const SAFE = ['valid', 'alias'];
+    private const SAFE = ['valid', 'alias', 'valid_catchall'];
     private const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
 
     public readonly Bulk $bulk;
