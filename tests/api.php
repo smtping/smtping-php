@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 header('Content-Type: application/json');
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$input = (string) file_get_contents('php://input');
+// Records the last request so tests/run.php can assert the path and the body sent.
+$log = getenv('SMTPING_TEST_LOG');
+if ($log) {
+    file_put_contents($log, json_encode([
+        'method' => $_SERVER['REQUEST_METHOD'],
+        'path' => $path,
+        'body' => $input === '' ? null : json_decode($input, true),
+    ]));
+}
 if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
     http_response_code(401);
     echo '{"error":"bad key"}';
@@ -22,6 +32,18 @@ if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
     echo '{"jobId":"j1","status":"Succeeded"}';
 } elseif ($path === '/verify/bulk/j1/result') {
     echo '[{"email":"a@example.com","status":"valid","band":"judgement"},{"email":"b@example.com","status":"no_reply"}]';
+} elseif ($path === '/verify/offline' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = json_decode($input, true)['email'];
+    echo json_encode($email === 'old@example.com'
+        ? ['email' => $email, 'domain' => 'example.com', 'status' => 'valid', 'reasons' => [], 'source' => 'history',
+           'verifiedAt' => '2026-11-20T10:00:00Z', 'creditsCharged' => 1, 'remainingCredits' => 99]
+        : ['email' => $email, 'domain' => 'mailinator.com', 'status' => 'reject', 'reasons' => ['disposable', 'role'], 'source' => 'lists',
+           'verifiedAt' => null, 'creditsCharged' => 1, 'remainingCredits' => 98]);
+} elseif ($path === '/checks/catchall' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $body = json_decode($input, true);
+    $domain = $body['domain'] ?? substr(strrchr((string) $body['email'], '@'), 1);
+    echo json_encode(['domain' => $domain, 'check' => 'catchall', 'result' => 'catchall', 'matched' => true, 'source' => 'cache',
+        'checkedAt' => null, 'creditsCharged' => 0, 'remainingCredits' => 98]);
 } else {
     http_response_code(404);
     echo '{"error":"not found"}';
