@@ -13,7 +13,7 @@ use Smtping\Exception\ValidationException;
 
 final class Client
 {
-    public const VERSION = '1.1.2';
+    public const VERSION = '1.2.0';
     public const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
@@ -97,6 +97,36 @@ final class Client
         $email = trim($email);
         $r = $this->request('POST', '/checks/' . $type, ['email' => $email]) ?? [];
         return ['email' => $email, 'check' => $type] + $r;
+    }
+
+    /**
+     * Offline check: lists and earlier verdicts only, no SMTP. The response is returned unchanged.
+     *
+     * @return array<string, mixed>
+     */
+    public function verifyOffline(string $email): array
+    {
+        $email = trim($email);
+        if ($email === '') {
+            throw new ValidationException('Email is required');
+        }
+        return $this->request('POST', '/verify/offline', ['email' => $email]) ?? [];
+    }
+
+    /**
+     * Catch-all check of a domain. An email address is accepted: only its domain is checked.
+     * The response is returned unchanged.
+     *
+     * @return array<string, mixed>
+     */
+    public function checkCatchall(string $domainOrEmail): array
+    {
+        $value = trim($domainOrEmail);
+        if ($value === '') {
+            throw new ValidationException('Domain or email is required');
+        }
+        $body = str_contains($value, '@') ? ['email' => $value] : ['domain' => $value];
+        return $this->request('POST', '/checks/catchall', $body) ?? [];
     }
 
     /** @return array<string, mixed> */

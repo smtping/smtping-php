@@ -58,6 +58,27 @@ $smtping->check('spamtrap', 'jane@example.com');
 // also: 'disposable', 'spambot', 'complainer'
 ```
 
+## Offline check
+
+Lists and earlier verdicts only, no SMTP connection.
+
+```php
+$r = $smtping->verifyOffline('jane@example.com');
+// $r['status']: 'reject', an earlier verdict ('valid', 'invalid', 'catchall', ...) or 'unknown'
+// $r['reasons']: why it is rejected, e.g. ['disposable', 'role']; $r['source']: 'lists', 'history' or null
+```
+
+Credits: 1 for a reject or an earlier verdict, 0 for unknown (1 available credit is required).
+
+## Catch-all check
+
+```php
+$r = $smtping->checkCatchall('example.com');   // or an address: only its domain is checked
+// $r['result']: 'catchall', 'not_catchall' or 'unknown'; $r['matched'] is true only for 'catchall'
+```
+
+Credits: 1 for a new answer, 0 when cached or unknown.
+
 ## Credits
 
 ```php

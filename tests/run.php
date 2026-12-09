@@ -31,8 +31,16 @@ function throws(string $what, string $class, callable $call): void
     }
 }
 
+$log = sys_get_temp_dir() . '/smtping-php-test-' . getmypid() . '.json';
+/** @return mixed The last request the fake API received. */
+function lastRequest()
+{
+    global $log;
+    return is_file($log) ? json_decode((string) file_get_contents($log), true) : null;
+}
+
 $port = 8099;
-$server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", __DIR__ . '/api.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+$server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", __DIR__ . '/api.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, getenv() + ['SMTPING_TEST_LOG' => $log]);
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
     usleep(100000);
 }
@@ -52,9 +60,37 @@ try {
         same("band($status)", $band, Client::band($status));
     }
     throws('empty email', ValidationException::class, fn () => $c->verify(' '));
+
+    // Offline check: path, trimmed body, response unchanged (no band added).
+    same('offline reject', [
+        'email' => 'x@mailinator.com', 'domain' => 'mailinator.com', 'status' => 'reject', 'reasons' => ['disposable', 'role'],
+        'source' => 'lists', 'verifiedAt' => null, 'creditsCharged' => 1, 'remainingCredits' => 98,
+    ], $c->verifyOffline('  x@mailinator.com '));
+    same('offline request', ['method' => 'POST', 'path' => '/verify/offline', 'body' => ['email' => 'x@mailinator.com']], lastRequest());
+    same('offline history', [
+        'email' => 'old@example.com', 'domain' => 'example.com', 'status' => 'valid', 'reasons' => [], 'source' => 'history',
+        'verifiedAt' => '2026-11-20T10:00:00Z', 'creditsCharged' => 1, 'remainingCredits' => 99,
+    ], $c->verifyOffline('old@example.com'));
+
+    // Catch-all check: a domain is sent as domain, an address as email.
+    $catchall = $c->checkCatchall(' example.com ');
+    same('catchall request (domain)', ['method' => 'POST', 'path' => '/checks/catchall', 'body' => ['domain' => 'example.com']], lastRequest());
+    same('catchall response', [
+        'domain' => 'example.com', 'check' => 'catchall', 'result' => 'catchall', 'matched' => true, 'source' => 'cache',
+        'checkedAt' => null, 'creditsCharged' => 0, 'remainingCredits' => 98,
+    ], $catchall);
+    same('catchall from email', 'example.com', $c->checkCatchall('jane@example.com')['domain']);
+    same('catchall request (email)', ['method' => 'POST', 'path' => '/checks/catchall', 'body' => ['email' => 'jane@example.com']], lastRequest());
+
+    // Empty input: validation error, no HTTP call.
+    @unlink($log);
+    throws('offline empty', ValidationException::class, fn () => $c->verifyOffline("  \t"));
+    throws('catchall empty', ValidationException::class, fn () => $c->checkCatchall(' '));
+    same('no request on empty input', false, file_exists($log));
     throws('bad key', AuthenticationException::class, fn () => (new Client('nope', ['baseUrl' => "http://127.0.0.1:$port"]))->verify('a@example.com'));
 } finally {
     proc_terminate($server);
+    @unlink($log);
 }
 
 echo $failed ? "$failed failed" . PHP_EOL : 'ok' . PHP_EOL;
