@@ -51,6 +51,23 @@ $sendable = array_filter($rows, fn ($r) => $r['band'] === 'safe');
 
 Check a job later with `$smtping->bulk->get($jobId)` and `$smtping->bulk->results($jobId)`. For a handful of addresses, `$smtping->verifyMany([...])` calls the single endpoint for each.
 
+## Bulk progress / list jobs
+
+Find a running list without its job id, then see how far along it is:
+
+```php
+$page = $smtping->listBulkJobs('running');   // or $smtping->bulk->list('running', 1, 20)
+foreach ($page['items'] as $job) {
+    echo $job['jobId'], ' ', $job['source'], ': ', $job['processedEmails'], ' of ', $job['totalEmails'] ?? '?',
+        ' done, ', $job['remainingEmails'] ?? '?', ' left', PHP_EOL;
+}
+
+$s = $smtping->bulk->get($page['items'][0]['jobId']);
+echo $s['progress'], ' ', $s['summary']['valid'];   // counts so far while the job runs
+```
+
+`status` is `'running'`, `'queued'` (includes Ready), `'succeeded'` or `'failed'`; pass `null` to list every job. Jobs come newest first, from every source (dashboard, API, integrations). The page holds `page`, `pageSize`, `totalCount`, `totalPages` and `items`. A queued job has a `queuePosition` (1 = next to start). Items have no `summary`: call `bulk->get()` for it.
+
 ## Threat list checks
 
 ```php

@@ -82,6 +82,29 @@ try {
     same('catchall from email', 'example.com', $c->checkCatchall('jane@example.com')['domain']);
     same('catchall request (email)', ['method' => 'POST', 'path' => '/checks/catchall', 'body' => ['email' => 'jane@example.com']], lastRequest());
 
+    // List bulk jobs: path, query string, status only when given, page passed through.
+    $page = $c->listBulkJobs('running', 2, 50);
+    same('list request', ['method' => 'GET', 'path' => '/verify/bulk', 'body' => null, 'query' => 'status=running&page=2&pageSize=50'], lastRequest());
+    same('list page', [2, 50, 1, 1], [$page['page'], $page['pageSize'], $page['totalCount'], $page['totalPages']]);
+    same('list item', [
+        'jobId' => 'j2', 'status' => 'Processing', 'progress' => 40, 'processedEmails' => 400, 'totalEmails' => 1000,
+        'remainingEmails' => 600, 'queuePosition' => null, 'source' => 'mcp', 'fileName' => null,
+        'createdAt' => '2026-12-10T09:00:00Z', 'startedAt' => '2026-12-10T09:00:05Z', 'finishedAt' => null, 'errorMessage' => null,
+    ], $page['items'][0]);
+    $c->listBulkJobs();
+    same('list without status', 'page=1&pageSize=20', lastRequest()['query'] ?? null);
+    $c->bulk->list(' ');
+    same('list blank status', 'page=1&pageSize=20', lastRequest()['query'] ?? null);
+    $c->bulk->list('queued');
+    same('bulk list', 'status=queued&page=1&pageSize=20', lastRequest()['query'] ?? null);
+
+    // Bulk status: the new fields come through unchanged.
+    $st = $c->bulk->get('j2');
+    same('status request', ['method' => 'GET', 'path' => '/verify/bulk/j2', 'body' => null], lastRequest());
+    same('status new fields', [1000, 600, null, 'dashboard', 'leads.csv', '2026-12-10T09:00:05Z', 300], [
+        $st['totalEmails'], $st['remainingEmails'], $st['queuePosition'], $st['source'], $st['fileName'], $st['startedAt'], $st['summary']['valid'],
+    ]);
+
     // Empty input: validation error, no HTTP call.
     @unlink($log);
     throws('offline empty', ValidationException::class, fn () => $c->verifyOffline("  \t"));

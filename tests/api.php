@@ -8,11 +8,16 @@ $input = (string) file_get_contents('php://input');
 // Records the last request so tests/run.php can assert the path and the body sent.
 $log = getenv('SMTPING_TEST_LOG');
 if ($log) {
-    file_put_contents($log, json_encode([
+    $entry = [
         'method' => $_SERVER['REQUEST_METHOD'],
         'path' => $path,
         'body' => $input === '' ? null : json_decode($input, true),
-    ]));
+    ];
+    // The query string is recorded only when there is one.
+    if (($_SERVER['QUERY_STRING'] ?? '') !== '') {
+        $entry['query'] = $_SERVER['QUERY_STRING'];
+    }
+    file_put_contents($log, json_encode($entry));
 }
 if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
     http_response_code(401);
@@ -28,6 +33,16 @@ if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
     echo json_encode(['email' => $email] + $rows[$email]);
 } elseif ($path === '/verify/bulk' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     echo '{"jobId":"j1","status":"Queued"}';
+} elseif ($path === '/verify/bulk' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    echo json_encode(['page' => (int) ($_GET['page'] ?? 1), 'pageSize' => (int) ($_GET['pageSize'] ?? 20), 'totalCount' => 1, 'totalPages' => 1,
+        'items' => [['jobId' => 'j2', 'status' => 'Processing', 'progress' => 40, 'processedEmails' => 400, 'totalEmails' => 1000,
+            'remainingEmails' => 600, 'queuePosition' => null, 'source' => 'mcp', 'fileName' => null,
+            'createdAt' => '2026-12-10T09:00:00Z', 'startedAt' => '2026-12-10T09:00:05Z', 'finishedAt' => null, 'errorMessage' => null]]]);
+} elseif ($path === '/verify/bulk/j2') {
+    echo json_encode(['jobId' => 'j2', 'status' => 'Processing', 'progress' => 40, 'processedEmails' => 400, 'totalEmails' => 1000,
+        'remainingEmails' => 600, 'queuePosition' => null, 'source' => 'dashboard', 'fileName' => 'leads.csv',
+        'summary' => ['valid' => 300, 'invalid' => 50], 'createdAt' => '2026-12-10T09:00:00Z',
+        'startedAt' => '2026-12-10T09:00:05Z', 'finishedAt' => null, 'errorMessage' => null]);
 } elseif ($path === '/verify/bulk/j1') {
     echo '{"jobId":"j1","status":"Succeeded"}';
 } elseif ($path === '/verify/bulk/j1/result') {

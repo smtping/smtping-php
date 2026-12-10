@@ -39,11 +39,72 @@ final class Bulk
         return $job;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Status of one job. While the job runs, summary holds the counts so far; once Succeeded, the final counts.
+     * queuePosition is set only while Queued (1 = next to start). source is an open string.
+     *
+     * @return array{
+     *     jobId: string,
+     *     status?: string,
+     *     progress?: int,
+     *     processedEmails?: int,
+     *     totalEmails?: int|null,
+     *     remainingEmails?: int|null,
+     *     queuePosition?: int|null,
+     *     source?: string,
+     *     fileName?: string|null,
+     *     summary?: array<string, mixed>|null,
+     *     createdAt?: string,
+     *     startedAt?: string|null,
+     *     finishedAt?: string|null,
+     *     errorMessage?: string|null
+     * }
+     */
     public function get(string $jobId): array
     {
         $r = $this->client->request('GET', '/verify/bulk/' . rawurlencode($jobId)) ?? [];
         return ['jobId' => $jobId] + $r;
+    }
+
+    /**
+     * Lists the account's jobs, newest first, from every source (dashboard, API, integrations).
+     * Items carry the same fields as get() except summary.
+     *
+     * @param string|null $status 'running', 'queued' (includes Ready), 'succeeded' or 'failed'; null for every job
+     * @param int $page 1-based
+     * @param int $pageSize 1 to 100
+     * @return array{
+     *     page: int,
+     *     pageSize: int,
+     *     totalCount: int,
+     *     totalPages: int,
+     *     items: array<int, array{
+     *         jobId: string,
+     *         status: string,
+     *         progress: int,
+     *         processedEmails: int,
+     *         totalEmails: int|null,
+     *         remainingEmails: int|null,
+     *         queuePosition: int|null,
+     *         source: string,
+     *         fileName: string|null,
+     *         createdAt: string,
+     *         startedAt: string|null,
+     *         finishedAt: string|null,
+     *         errorMessage: string|null
+     *     }>
+     * }
+     */
+    public function list(?string $status = null, int $page = 1, int $pageSize = 20): array
+    {
+        $query = [];
+        $status = $status === null ? '' : trim($status);
+        if ($status !== '') {
+            $query['status'] = $status;
+        }
+        $query['page'] = $page;
+        $query['pageSize'] = $pageSize;
+        return $this->client->request('GET', '/verify/bulk?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986)) ?? [];
     }
 
     /** @return array<int, array<string, mixed>> */
