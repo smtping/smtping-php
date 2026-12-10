@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Smtping\Client;
 use Smtping\Exception\AuthenticationException;
+use Smtping\Exception\SmtpingException;
 use Smtping\Exception\ValidationException;
 
 spl_autoload_register(function (string $class): void {
@@ -82,10 +83,52 @@ try {
     same('catchall from email', 'example.com', $c->checkCatchall('jane@example.com')['domain']);
     same('catchall request (email)', ['method' => 'POST', 'path' => '/checks/catchall', 'body' => ['email' => 'jane@example.com']], lastRequest());
 
+    // List bulk jobs: path, query string, status only when given, page passed through.
+    $page = $c->listBulkJobs('running', 2, 50);
+    same('list request', ['method' => 'GET', 'path' => '/verify/bulk', 'body' => null, 'query' => 'status=running&page=2&pageSize=50'], lastRequest());
+    same('list page', [2, 50, 1, 1], [$page['page'], $page['pageSize'], $page['totalCount'], $page['totalPages']]);
+    same('list item', [
+        'jobId' => 'j2', 'status' => 'Processing', 'progress' => 40, 'processedEmails' => 400, 'totalEmails' => 1000,
+        'remainingEmails' => 600, 'queuePosition' => null, 'source' => 'mcp', 'fileName' => null,
+        'createdAt' => '2026-12-10T09:00:00Z', 'startedAt' => '2026-12-10T09:00:05Z', 'finishedAt' => null, 'errorMessage' => null,
+        'cancelled' => false,
+    ], $page['items'][0]);
+    $c->listBulkJobs();
+    same('list without status', 'page=1&pageSize=20', lastRequest()['query'] ?? null);
+    $c->bulk->list(' ');
+    same('list blank status', 'page=1&pageSize=20', lastRequest()['query'] ?? null);
+    $c->bulk->list('queued');
+    same('bulk list', 'status=queued&page=1&pageSize=20', lastRequest()['query'] ?? null);
+    $c->bulk->list('preparing');
+    same('bulk list preparing', 'status=preparing&page=1&pageSize=20', lastRequest()['query'] ?? null);
+
+    // Bulk status: the new fields come through unchanged.
+    $st = $c->bulk->get('j2');
+    same('status request', ['method' => 'GET', 'path' => '/verify/bulk/j2', 'body' => null], lastRequest());
+    same('status new fields', [1000, 600, null, 'dashboard', 'leads.csv', '2026-12-10T09:00:05Z', 300], [
+        $st['totalEmails'], $st['remainingEmails'], $st['queuePosition'], $st['source'], $st['fileName'], $st['startedAt'], $st['summary']['valid'],
+    ]);
+
+    same('status cancelled default', false, $st['cancelled']);
+
+    // Cancel: POST without body, response parsed; a finished job is a 409 SmtpingException.
+    same('cancel response', ['jobId' => 'j2', 'status' => 'Processing', 'cancelled' => true, 'message' => 'Stopping at the next stop point.'],
+        $c->cancelBulkJob('j2'));
+    same('cancel request', ['method' => 'POST', 'path' => '/verify/bulk/j2/cancel', 'body' => null], lastRequest());
+    same('bulk cancel', true, $c->bulk->cancel(' j2 ')['cancelled']);
+    try {
+        $c->cancelBulkJob('j1');
+        same('cancel finished throws', SmtpingException::class, null);
+    } catch (SmtpingException $e) {
+        same('cancel finished', [SmtpingException::class, 409, 'This job has already finished.', 'already_finished'],
+            [get_class($e), $e->status, $e->getMessage(), $e->body['code'] ?? null]);
+    }
+
     // Empty input: validation error, no HTTP call.
     @unlink($log);
     throws('offline empty', ValidationException::class, fn () => $c->verifyOffline("  \t"));
     throws('catchall empty', ValidationException::class, fn () => $c->checkCatchall(' '));
+    throws('cancel empty', ValidationException::class, fn () => $c->cancelBulkJob(' '));
     same('no request on empty input', false, file_exists($log));
     throws('bad key', AuthenticationException::class, fn () => (new Client('nope', ['baseUrl' => "http://127.0.0.1:$port"]))->verify('a@example.com'));
 } finally {

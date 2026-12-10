@@ -13,7 +13,7 @@ use Smtping\Exception\ValidationException;
 
 final class Client
 {
-    public const VERSION = '1.2.0';
+    public const VERSION = '1.3.0';
     public const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
@@ -127,6 +127,27 @@ final class Client
         }
         $body = str_contains($value, '@') ? ['email' => $value] : ['domain' => $value];
         return $this->request('POST', '/checks/catchall', $body) ?? [];
+    }
+
+    /**
+     * Lists the account's bulk jobs, newest first. Same as $client->bulk->list().
+     *
+     * @param string|null $status 'running', 'preparing', 'succeeded' or 'failed'; null for every job ('queued' still works, deprecated)
+     * @return array{page: int, pageSize: int, totalCount: int, totalPages: int, items: array<int, array<string, mixed>>}
+     */
+    public function listBulkJobs(?string $status = null, int $page = 1, int $pageSize = 20): array
+    {
+        return $this->bulk->list($status, $page, $pageSize);
+    }
+
+    /**
+     * Cancels a bulk job. Same as $client->bulk->cancel().
+     *
+     * @return array{jobId: string, status: string, cancelled: bool, message: string}
+     */
+    public function cancelBulkJob(string $jobId): array
+    {
+        return $this->bulk->cancel($jobId);
     }
 
     /** @return array<string, mixed> */
