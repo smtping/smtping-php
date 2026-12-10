@@ -45,6 +45,12 @@ if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
         'startedAt' => '2026-12-10T09:00:05Z', 'finishedAt' => null, 'errorMessage' => null]);
 } elseif ($path === '/verify/bulk/j1') {
     echo '{"jobId":"j1","status":"Succeeded"}';
+} elseif ($path === '/verify/bulk/j2/cancel' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    http_response_code(202);
+    echo '{"jobId":"j2","status":"Processing","cancelled":true,"message":"Stopping at the next stop point."}';
+} elseif ($path === '/verify/bulk/j1/cancel' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    http_response_code(409);
+    echo '{"code":"already_finished","error":"This job has already finished.","status":"Succeeded"}';
 } elseif ($path === '/verify/bulk/j1/result') {
     echo '[{"email":"a@example.com","status":"valid","band":"judgement"},{"email":"b@example.com","status":"no_reply"}]';
 } elseif ($path === '/verify/offline' && $_SERVER['REQUEST_METHOD'] === 'POST') {

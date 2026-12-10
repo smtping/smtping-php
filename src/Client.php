@@ -140,6 +140,16 @@ final class Client
         return $this->bulk->list($status, $page, $pageSize);
     }
 
+    /**
+     * Cancels a bulk job. Same as $client->bulk->cancel().
+     *
+     * @return array{jobId: string, status: string, cancelled: bool, message: string}
+     */
+    public function cancelBulkJob(string $jobId): array
+    {
+        return $this->bulk->cancel($jobId);
+    }
+
     /** @return array<string, mixed> */
     public function credits(): array
     {

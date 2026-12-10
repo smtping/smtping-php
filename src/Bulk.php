@@ -57,13 +57,33 @@ final class Bulk
      *     createdAt?: string,
      *     startedAt?: string|null,
      *     finishedAt?: string|null,
-     *     errorMessage?: string|null
+     *     errorMessage?: string|null,
+     *     cancelled: bool
      * }
+     * cancelled is true once a cancel took effect (false when the API leaves it out).
      */
     public function get(string $jobId): array
     {
         $r = $this->client->request('GET', '/verify/bulk/' . rawurlencode($jobId)) ?? [];
-        return ['jobId' => $jobId] + $r;
+        return ['jobId' => $jobId] + $r + ['cancelled' => false];
+    }
+
+    /**
+     * Cancels a job. What is spent stays spent. A job that never started closes at once with no charge.
+     * A running job stops at its next stop point: the addresses already checked are delivered (and charged),
+     * the rest come back as unknown (free). Calling it again returns the same answer.
+     * A finished job throws SmtpingException with status 409 (body has code "already_finished").
+     *
+     * @return array{jobId: string, status: string, cancelled: bool, message: string}
+     */
+    public function cancel(string $jobId): array
+    {
+        $id = trim($jobId);
+        if ($id === '') {
+            throw new ValidationException('Job id is required');
+        }
+        $r = $this->client->request('POST', '/verify/bulk/' . rawurlencode($id) . '/cancel') ?? [];
+        return ['jobId' => $id] + $r + ['cancelled' => false];
     }
 
     /**
@@ -91,7 +111,8 @@ final class Bulk
      *         createdAt: string,
      *         startedAt: string|null,
      *         finishedAt: string|null,
-     *         errorMessage: string|null
+     *         errorMessage: string|null,
+     *         cancelled: bool
      *     }>
      * }
      */
@@ -104,7 +125,15 @@ final class Bulk
         }
         $query['page'] = $page;
         $query['pageSize'] = $pageSize;
-        return $this->client->request('GET', '/verify/bulk?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986)) ?? [];
+        $r = $this->client->request('GET', '/verify/bulk?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986)) ?? [];
+        if (isset($r['items']) && is_array($r['items'])) {
+            foreach ($r['items'] as $i => $item) {
+                if (is_array($item)) {
+                    $r['items'][$i] = $item + ['cancelled' => false];
+                }
+            }
+        }
+        return $r;
     }
 
     /** @return array<int, array<string, mixed>> */

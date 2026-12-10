@@ -68,6 +68,15 @@ echo $s['progress'], ' ', $s['summary']['valid'];   // counts so far while the j
 
 `status` is `'running'`, `'queued'` (includes Ready), `'succeeded'` or `'failed'`; pass `null` to list every job. Jobs come newest first, from every source (dashboard, API, integrations). The page holds `page`, `pageSize`, `totalCount`, `totalPages` and `items`. A queued job has a `queuePosition` (1 = next to start). Items have no `summary`: call `bulk->get()` for it.
 
+## Cancel a bulk job
+
+```php
+$r = $smtping->cancelBulkJob($jobId);   // or $smtping->bulk->cancel($jobId)
+echo $r['status'], ' ', var_export($r['cancelled'], true), ' ', $r['message'];
+```
+
+What is spent stays spent. A job that never started closes at once with no charge. A running job delivers the addresses already checked (charged) and returns the rest as unknown (free). Calling it again gives the same answer. A job that has already finished throws `SmtpingException` with status 409 (`code` `already_finished` in the body). `bulk->get()` and each item of `listBulkJobs()` carry `cancelled` (`false` for a job that finished in full).
+
 ## Threat list checks
 
 ```php
