@@ -32,7 +32,7 @@ if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
     ];
     echo json_encode(['email' => $email] + $rows[$email]);
 } elseif ($path === '/verify/bulk' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    echo '{"jobId":"j1","status":"Queued"}';
+    echo '{"jobId":"j1","status":"Preparing"}';
 } elseif ($path === '/verify/bulk' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     echo json_encode(['page' => (int) ($_GET['page'] ?? 1), 'pageSize' => (int) ($_GET['pageSize'] ?? 20), 'totalCount' => 1, 'totalPages' => 1,
         'items' => [['jobId' => 'j2', 'status' => 'Processing', 'progress' => 40, 'processedEmails' => 400, 'totalEmails' => 1000,

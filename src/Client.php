@@ -132,7 +132,7 @@ final class Client
     /**
      * Lists the account's bulk jobs, newest first. Same as $client->bulk->list().
      *
-     * @param string|null $status 'running', 'queued', 'succeeded' or 'failed'; null for every job
+     * @param string|null $status 'running', 'preparing', 'succeeded' or 'failed'; null for every job ('queued' still works, deprecated)
      * @return array{page: int, pageSize: int, totalCount: int, totalPages: int, items: array<int, array<string, mixed>>}
      */
     public function listBulkJobs(?string $status = null, int $page = 1, int $pageSize = 20): array

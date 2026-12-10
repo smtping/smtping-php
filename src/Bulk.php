@@ -41,7 +41,8 @@ final class Bulk
 
     /**
      * Status of one job. While the job runs, summary holds the counts so far; once Succeeded, the final counts.
-     * queuePosition is set only while Queued (1 = next to start). source is an open string.
+     * status is Preparing (waiting to start), Paused, Processing, Succeeded or Failed.
+     * queuePosition is set only while Preparing (1 = next to start). source is an open string.
      *
      * @return array{
      *     jobId: string,
@@ -73,6 +74,8 @@ final class Bulk
      * A running job stops at its next stop point: the addresses already checked are delivered (and charged),
      * the rest come back as unknown (free). Calling it again returns the same answer.
      * A finished job throws SmtpingException with status 409 (body has code "already_finished").
+     * A team member without the admin role gets AuthenticationException (a SmtpingException) with status 403
+     * (body has code "team_role_forbidden").
      *
      * @return array{jobId: string, status: string, cancelled: bool, message: string}
      */
@@ -90,7 +93,7 @@ final class Bulk
      * Lists the account's jobs, newest first, from every source (dashboard, API, integrations).
      * Items carry the same fields as get() except summary.
      *
-     * @param string|null $status 'running', 'queued' (includes Ready), 'succeeded' or 'failed'; null for every job
+     * @param string|null $status 'running', 'preparing', 'succeeded' or 'failed'; null for every job ('queued' still works, deprecated)
      * @param int $page 1-based
      * @param int $pageSize 1 to 100
      * @return array{

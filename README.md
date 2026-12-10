@@ -66,7 +66,7 @@ $s = $smtping->bulk->get($page['items'][0]['jobId']);
 echo $s['progress'], ' ', $s['summary']['valid'];   // counts so far while the job runs
 ```
 
-`status` is `'running'`, `'queued'` (includes Ready), `'succeeded'` or `'failed'`; pass `null` to list every job. Jobs come newest first, from every source (dashboard, API, integrations). The page holds `page`, `pageSize`, `totalCount`, `totalPages` and `items`. A queued job has a `queuePosition` (1 = next to start). Items have no `summary`: call `bulk->get()` for it.
+`status` is `'running'`, `'preparing'`, `'succeeded'` or `'failed'`; pass `null` to list every job. `'queued'` is still accepted as an old name for `'preparing'`, but it is deprecated. Jobs come newest first, from every source (dashboard, API, integrations). The page holds `page`, `pageSize`, `totalCount`, `totalPages` and `items`. A job's `status` is `Preparing` (waiting to start), `Paused`, `Processing`, `Succeeded` or `Failed`. `queuePosition` is set only while the job is Preparing (1 = next to start). For a failed job, `errorMessage` is a plain sentence you can show to your customer. Items have no `summary`: call `bulk->get()` for it.
 
 ## Cancel a bulk job
 
@@ -75,7 +75,7 @@ $r = $smtping->cancelBulkJob($jobId);   // or $smtping->bulk->cancel($jobId)
 echo $r['status'], ' ', var_export($r['cancelled'], true), ' ', $r['message'];
 ```
 
-What is spent stays spent. A job that never started closes at once with no charge. A running job delivers the addresses already checked (charged) and returns the rest as unknown (free). Calling it again gives the same answer. A job that has already finished throws `SmtpingException` with status 409 (`code` `already_finished` in the body). `bulk->get()` and each item of `listBulkJobs()` carry `cancelled` (`false` for a job that finished in full).
+What is spent stays spent. A job that never started closes at once with no charge. A running job delivers the addresses already checked (charged) and returns the rest as unknown (free). Calling it again gives the same answer. A job that has already finished throws `SmtpingException` with status 409 (`code` `already_finished` in the body). A team member without the admin role gets `AuthenticationException` (a `SmtpingException`) with status 403 (`code` `team_role_forbidden` in the body). `bulk->get()` and each item of `listBulkJobs()` carry `cancelled` (`false` for a job that finished in full).
 
 ## Threat list checks
 

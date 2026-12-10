@@ -99,6 +99,8 @@ try {
     same('list blank status', 'page=1&pageSize=20', lastRequest()['query'] ?? null);
     $c->bulk->list('queued');
     same('bulk list', 'status=queued&page=1&pageSize=20', lastRequest()['query'] ?? null);
+    $c->bulk->list('preparing');
+    same('bulk list preparing', 'status=preparing&page=1&pageSize=20', lastRequest()['query'] ?? null);
 
     // Bulk status: the new fields come through unchanged.
     $st = $c->bulk->get('j2');
