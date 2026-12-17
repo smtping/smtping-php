@@ -13,7 +13,7 @@ use Smtping\Exception\ValidationException;
 
 final class Client
 {
-    public const VERSION = '1.3.0';
+    public const VERSION = '1.4.0';
     public const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
@@ -43,6 +43,7 @@ final class Client
         $this->bulk = new Bulk($this);
     }
 
+    /** safe (send), avoid (remove) or judgement (risky, unknown and any status not known here: your call). */
     public static function band(string $status): string
     {
         if (in_array($status, self::SAFE, true)) {
