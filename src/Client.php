@@ -18,7 +18,9 @@ final class Client
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
 
-    private const SAFE = ['valid', 'alias', 'valid_catchall'];
+    private const SAFE = ['valid', 'alias'];
+    /** Retired status: only old lists still contain it. */
+    private const RETIRED_SAFE = ['valid_catchall'];
     private const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
 
     public readonly Bulk $bulk;
@@ -46,7 +48,7 @@ final class Client
     /** safe (send), avoid (remove) or judgement (risky, unknown and any status not known here: your call). */
     public static function band(string $status): string
     {
-        if (in_array($status, self::SAFE, true)) {
+        if (in_array($status, self::SAFE, true) || in_array($status, self::RETIRED_SAFE, true)) {
             return 'safe';
         }
         if (in_array($status, self::AVOID, true)) {

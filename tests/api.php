@@ -30,6 +30,8 @@ if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
         'other@example.com' => ['status' => 'valid', 'band' => 'other'],
         'noreply@example.com' => ['status' => 'no_reply'],
         'risky@example.com' => ['status' => 'risky'],
+        'oldlist@example.com' => ['status' => 'valid_catchall', 'band' => 'safe'],
+        'resolved@example.com' => ['status' => 'valid', 'band' => 'safe', 'catchAllDomain' => 'yes', 'catchAllResolved' => true],
     ];
     echo json_encode(['email' => $email] + $rows[$email]);
 } elseif ($path === '/verify/bulk' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -42,7 +44,8 @@ if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
 } elseif ($path === '/verify/bulk/j2') {
     echo json_encode(['jobId' => 'j2', 'status' => 'Processing', 'progress' => 40, 'processedEmails' => 400, 'totalEmails' => 1000,
         'remainingEmails' => 600, 'queuePosition' => null, 'source' => 'dashboard', 'fileName' => 'leads.csv',
-        'summary' => ['valid' => 300, 'invalid' => 50, 'risky' => 50, 'riskyBreakdown' => ['catchall' => 40, 'riskyVerdict' => 10]], 'createdAt' => '2026-12-10T09:00:00Z',
+        'summary' => ['valid' => 300, 'invalid' => 50, 'risky' => 50, 'riskyBreakdown' => ['catchall' => 40, 'riskyVerdict' => 10],
+            'catchAllResolvedValid' => 168, 'catchAllResolvedInvalid' => 0], 'createdAt' => '2026-12-10T09:00:00Z',
         'startedAt' => '2026-12-10T09:00:05Z', 'finishedAt' => null, 'errorMessage' => null]);
 } elseif ($path === '/verify/bulk/j1') {
     echo '{"jobId":"j1","status":"Succeeded"}';

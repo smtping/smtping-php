@@ -55,10 +55,14 @@ try {
     same('unknown band', 'safe', $c->verify('other@example.com')['band']);
     same('no_reply', 'avoid', $c->verify('noreply@example.com')['band']);
     same('risky', ['email' => 'risky@example.com', 'status' => 'risky', 'band' => 'judgement'], $c->verify('risky@example.com'));
+    same('retired status of an old list', ['email' => 'oldlist@example.com', 'status' => 'valid_catchall', 'band' => 'safe'], $c->verify('oldlist@example.com'));
+    same('catch-all facts', ['email' => 'resolved@example.com', 'status' => 'valid', 'band' => 'safe', 'catchAllDomain' => 'yes', 'catchAllResolved' => true],
+        $c->verify('resolved@example.com'));
+    same('no catch-all facts', ['email' => 'old@example.com', 'status' => 'valid', 'band' => 'safe'], $c->verify('old@example.com'));
     same('bulk', ['judgement', 'avoid'], array_column($c->bulk->run(['a@example.com', 'b@example.com'], ['interval' => 1]), 'band'));
     same('many', ['judgement', 'safe'], array_column($c->verifyMany(['typo@example.com', 'old@example.com']), 'band'));
 
-    foreach (['valid' => 'safe', 'alias' => 'safe', 'invalid' => 'avoid', 'spamtrap' => 'avoid', 'catchall' => 'judgement', 'unknown' => 'judgement', 'risky_legacy' => 'judgement', 'risky' => 'judgement', 'a_future_status' => 'judgement'] as $status => $band) {
+    foreach (['valid' => 'safe', 'alias' => 'safe', 'invalid' => 'avoid', 'spamtrap' => 'avoid', 'catchall' => 'judgement', 'unknown' => 'judgement', 'risky_legacy' => 'judgement', 'risky' => 'judgement', 'a_future_status' => 'judgement', 'valid_catchall' => 'safe'] as $status => $band) {
         same("band($status)", $band, Client::band($status));
     }
     throws('empty email', ValidationException::class, fn () => $c->verify(' '));
@@ -111,6 +115,8 @@ try {
     ]);
 
     same('status risky counts', [50, 10], [$st['summary']['risky'], $st['summary']['riskyBreakdown']['riskyVerdict']]);
+
+    same('status catch-all resolved', [168, 0], [$st['summary']['catchAllResolvedValid'], $st['summary']['catchAllResolvedInvalid']]);
 
     same('status cancelled default', false, $st['cancelled']);
 
