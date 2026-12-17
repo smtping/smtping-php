@@ -54,10 +54,11 @@ try {
     same('no band', 'safe', $c->verify('old@example.com')['band']);
     same('unknown band', 'safe', $c->verify('other@example.com')['band']);
     same('no_reply', 'avoid', $c->verify('noreply@example.com')['band']);
+    same('risky', ['email' => 'risky@example.com', 'status' => 'risky', 'band' => 'judgement'], $c->verify('risky@example.com'));
     same('bulk', ['judgement', 'avoid'], array_column($c->bulk->run(['a@example.com', 'b@example.com'], ['interval' => 1]), 'band'));
     same('many', ['judgement', 'safe'], array_column($c->verifyMany(['typo@example.com', 'old@example.com']), 'band'));
 
-    foreach (['valid' => 'safe', 'alias' => 'safe', 'invalid' => 'avoid', 'spamtrap' => 'avoid', 'catchall' => 'judgement', 'unknown' => 'judgement'] as $status => $band) {
+    foreach (['valid' => 'safe', 'alias' => 'safe', 'invalid' => 'avoid', 'spamtrap' => 'avoid', 'catchall' => 'judgement', 'unknown' => 'judgement', 'risky_legacy' => 'judgement', 'risky' => 'judgement', 'a_future_status' => 'judgement'] as $status => $band) {
         same("band($status)", $band, Client::band($status));
     }
     throws('empty email', ValidationException::class, fn () => $c->verify(' '));
@@ -108,6 +109,8 @@ try {
     same('status new fields', [1000, 600, null, 'dashboard', 'leads.csv', '2026-12-10T09:00:05Z', 300], [
         $st['totalEmails'], $st['remainingEmails'], $st['queuePosition'], $st['source'], $st['fileName'], $st['startedAt'], $st['summary']['valid'],
     ]);
+
+    same('status risky counts', [50, 10], [$st['summary']['risky'], $st['summary']['riskyBreakdown']['riskyVerdict']]);
 
     same('status cancelled default', false, $st['cancelled']);
 
