@@ -19,7 +19,16 @@ if ($log) {
     }
     file_put_contents($log, json_encode($entry));
 }
-if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
+if (strpos($_SERVER['HTTP_X_API_KEY'] ?? '', 'fail-') === 0) {
+    // Counts what it receives, then answers with the code of the key; "fail-0" never answers in time.
+    file_put_contents($log . '.count', '+', FILE_APPEND);
+    $code = (int) substr($_SERVER['HTTP_X_API_KEY'], 5);
+    if ($code === 0) {
+        sleep(3);
+    }
+    http_response_code($code ?: 200);
+    echo '{"error":"x"}';
+} elseif (($_SERVER['HTTP_X_API_KEY'] ?? '') !== 'sk_test') {
     http_response_code(401);
     echo '{"error":"bad key"}';
 } elseif ($path === '/verify/single') {

@@ -3,7 +3,7 @@
 Official PHP SDK for the [SMTPing](https://smtping.com) email verification API.
 
 - PHP 8.1+, no dependencies beyond `ext-curl` and `ext-json`
-- Automatic retries on rate limits (429) and server errors (5xx)
+- Automatic retries that never create the same list, or charge the same check, twice
 - Bulk jobs up to 100,000 addresses, with polling built in
 
 ## Install
@@ -161,7 +161,7 @@ Classes in `Smtping\Exception`: `SmtpingException` (base, with `status` and `bod
 new Smtping\Client($apiKey, [
     'baseUrl'    => 'https://api.smtping.com/api/v1',
     'timeout'    => 60,  // seconds per request
-    'maxRetries' => 3,   // network errors, 429, 5xx
+    'maxRetries' => 3,   // 429 and 503; for reads also network errors and every 5xx
 ]);
 ```
 

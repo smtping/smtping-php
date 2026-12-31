@@ -13,7 +13,7 @@ use Smtping\Exception\ValidationException;
 
 final class Client
 {
-    public const VERSION = '1.4.0';
+    public const VERSION = '1.4.1';
     public const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
     public const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
     public const BULK_MAX = 100000;
@@ -167,6 +167,9 @@ final class Client
      */
     public function request(string $method, string $path, ?array $body = null)
     {
+        // Everything but a GET can start a list or use pings: when the answer is lost nobody knows whether the API did the work,
+        // so it is sent again only when nothing was done (429, 503, or the connection never opened).
+        $read = strtoupper($method) === 'GET';
         $attempt = 0;
         while (true) {
             $ch = curl_init($this->baseUrl . $path);
@@ -195,14 +198,16 @@ final class Client
             curl_close($ch);
 
             if ($raw === false) {
-                if ($attempt++ < $this->maxRetries) {
+                $safe = $read || in_array($errno, [CURLE_COULDNT_CONNECT, CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_RESOLVE_PROXY], true);
+                $unsure = $safe ? '' : '. It was not sent again: the API may have received it. Check your bulk jobs or your balance first.';
+                if ($safe && $attempt++ < $this->maxRetries) {
                     usleep(self::backoff($attempt));
                     continue;
                 }
                 if ($errno === CURLE_OPERATION_TIMEDOUT) {
-                    throw new TimeoutException(sprintf('Request timed out after %d s', $this->timeout));
+                    throw new TimeoutException(sprintf('Request timed out after %d s', $this->timeout) . $unsure);
                 }
-                throw new SmtpingException('Network error: ' . $error);
+                throw new SmtpingException('Network error: ' . $error . $unsure);
             }
 
             $head = substr((string) $raw, 0, $headerSize);
@@ -215,7 +220,7 @@ final class Client
             if ($status >= 200 && $status < 300) {
                 return $data;
             }
-            if (($status === 429 || $status >= 500) && $attempt++ < $this->maxRetries) {
+            if (($status === 429 || $status === 503 || ($read && $status >= 500)) && $attempt++ < $this->maxRetries) {
                 $wait = preg_match('/^retry-after:\s*(\d+)/mi', $head, $m) ? (int) $m[1] * 1000000 : self::backoff($attempt);
                 usleep($wait);
                 continue;

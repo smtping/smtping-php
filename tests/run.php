@@ -49,6 +49,26 @@ for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
 try {
     $c = new Client('sk_test', ['baseUrl' => "http://127.0.0.1:$port", 'maxRetries' => 0]);
 
+    // A list is created, and a check charged, once at most: the fake API counts what it receives.
+    $count = function (int $code, callable $call) use ($port, $log): int {
+        @unlink($log . '.count');
+        try {
+            $call(new Client('fail-' . $code, ['baseUrl' => "http://127.0.0.1:$port", 'maxRetries' => 1, 'timeout' => 1]));
+        } catch (SmtpingException $e) {
+        }
+        sleep($code === 0 ? 3 : 0);
+        return strlen((string) @file_get_contents($log . '.count'));
+    };
+    $create = fn (Client $x) => $x->bulk->create(['ann@example.com']);
+    foreach ([0, 500, 502, 504] as $code) {
+        same("list created once after $code", 1, $count($code, $create));
+        same("check sent once after $code", 1, $count($code, fn (Client $x) => $x->verify('ann@example.com')));
+    }
+    same('a read is sent again', 2, $count(500, fn (Client $x) => $x->bulk->get('j1')));
+    same('429 is sent again', 2, $count(429, $create));
+    same('503 is sent again', 2, $count(503, $create));
+    @unlink($log . '.count');
+
     // The band of the API wins; the status is only the fallback.
     same('server band', 'judgement', $c->verify('typo@example.com')['band']);
     same('no band', 'safe', $c->verify('old@example.com')['band']);
